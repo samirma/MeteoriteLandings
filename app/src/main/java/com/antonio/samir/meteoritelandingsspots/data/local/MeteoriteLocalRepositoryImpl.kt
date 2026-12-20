@@ -1,5 +1,6 @@
 package com.antonio.samir.meteoritelandingsspots.data.local
 
+import androidx.annotation.VisibleForTesting
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -25,12 +26,11 @@ class MeteoriteLocalRepositoryImpl @Inject constructor(
         filter: String?,
         latitude: Double?,
         longitude: Double?,
-        limit: Long,
     ): Flow<PagingData<Meteorite>> {
         val query = prepareFilter(filter)
         return Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) {
             if (latitude == null || longitude == null) {
-                meteoriteDao.meteoriteFiltered(filter = query, limit = limit)
+                meteoriteDao.meteoriteFiltered(filter = query)
             } else {
                 meteoriteDao.meteoriteOrderedByLocationFiltered(
                     lat = latitude,
@@ -39,7 +39,6 @@ class MeteoriteLocalRepositoryImpl @Inject constructor(
                     // compares squared distances.
                     lngScale = cos(Math.toRadians(latitude)).pow(2),
                     filter = query,
-                    limit = limit,
                 )
             }
         }.flow.map { pagingData -> pagingData.map(MeteoriteEntity::toDomain) }
@@ -48,13 +47,11 @@ class MeteoriteLocalRepositoryImpl @Inject constructor(
     override fun getMeteoriteById(id: Int): Flow<Meteorite?> =
         meteoriteDao.getMeteoriteById(id).map { it?.toDomain() }
 
-    override suspend fun meteoritesWithoutAddress(limit: Int): List<Meteorite> =
-        meteoriteDao.meteoritesWithoutAddress(limit).map(MeteoriteEntity::toDomain)
+    override suspend fun meteoritesWithoutAddress(afterId: Int, limit: Int): List<Meteorite> =
+        meteoriteDao.meteoritesWithoutAddress(afterId, limit).map(MeteoriteEntity::toDomain)
 
-    override suspend fun updateAddresses(addressById: Map<Int, String?>) =
+    override suspend fun updateAddresses(addressById: Map<Int, String>) =
         meteoriteDao.updateAddresses(addressById)
-
-    override suspend fun getValidMeteoritesCount() = meteoriteDao.getValidMeteoritesCount()
 
     override suspend fun getMeteoritesWithoutAddressCount() =
         meteoriteDao.getMeteoritesWithoutAddressCount()
@@ -66,11 +63,20 @@ class MeteoriteLocalRepositoryImpl @Inject constructor(
      * The stored `name`/`address` columns are lowercased with SQLite's ASCII `LOWER()`, so the
      * filter has to be lowercased the same way. Using the default locale here would break search
      * for Turkish users, where `I`.lowercase() is `ı`.
+     *
+     * The query matches with GLOB, so its wildcards are escaped: typed as-is, a `[` made the
+     * pattern malformed and returned nothing, and `*` or `?` matched more than was typed.
+     * Trimmed because keyboards append a space after an accepted suggestion.
      */
-    private fun prepareFilter(filter: String?) = filter?.lowercase(Locale.ROOT).orEmpty()
+    @VisibleForTesting
+    internal fun prepareFilter(filter: String?) = filter.orEmpty()
+        .trim()
+        .lowercase(Locale.ROOT)
+        .replace(GLOB_WILDCARD) { "[${it.value}]" }
 
     private companion object {
         const val PAGE_SIZE = 30
+        val GLOB_WILDCARD = Regex("[*?\\[]")
     }
 }
 

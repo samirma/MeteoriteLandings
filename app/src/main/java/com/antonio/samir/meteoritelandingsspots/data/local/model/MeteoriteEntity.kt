@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import com.antonio.samir.meteoritelandingsspots.data.model.Meteorite
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 /**
  * Room representation of a meteorite landing.
@@ -43,11 +44,32 @@ internal fun String?.toLandingYear(): Int? {
     val raw = this?.trim().orEmpty()
     if (raw.isEmpty()) return null
     for (format in YEAR_FORMATS) {
-        runCatching { return LocalDateTime.parse(raw, format).year }
+        try {
+            return LocalDateTime.parse(raw, format).year
+        } catch (_: DateTimeParseException) {
+            // Not this format; try the next one.
+        }
     }
     // Fall back to a bare year, which some rows use.
     return raw.take(4).toIntOrNull()
 }
+
+/**
+ * NASA records an unknown landing site as exactly 0°, 0° — about 6,200 rows, mostly Antarctic
+ * finds. Passed through as coordinates they put a map pin in the Gulf of Guinea and a distance
+ * on the list, both of which are simply wrong, so the domain model carries no location for them.
+ *
+ * Coordinates outside ±90° / ±180° are not a location either. The dataset has one: Meridiani
+ * Planum, found by the Opportunity rover, is recorded at longitude 354° — on Mars. The platform
+ * geocoder throws on such a value rather than answering.
+ */
+private val MeteoriteEntity.hasKnownLocation: Boolean
+    get() = reclat != null && reclong != null &&
+        reclat in LATITUDE_RANGE && reclong in LONGITUDE_RANGE &&
+        !(reclat == 0.0 && reclong == 0.0)
+
+private val LATITUDE_RANGE = -90.0..90.0
+private val LONGITUDE_RANGE = -180.0..180.0
 
 fun MeteoriteEntity.toDomain() = Meteorite(
     id = id,
@@ -57,7 +79,7 @@ fun MeteoriteEntity.toDomain() = Meteorite(
     fall = fall,
     massInGrams = mass?.toDoubleOrNull(),
     year = year.toLandingYear(),
-    latitude = reclat,
-    longitude = reclong,
+    latitude = reclat.takeIf { hasKnownLocation },
+    longitude = reclong.takeIf { hasKnownLocation },
     address = address?.takeIf { it.isNotBlank() },
 )

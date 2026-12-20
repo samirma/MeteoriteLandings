@@ -1,5 +1,6 @@
 package com.antonio.samir.meteoritelandingsspots.features.list
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -28,16 +29,28 @@ import com.antonio.samir.meteoritelandingsspots.designsystem.ui.components.Meteo
 import com.antonio.samir.meteoritelandingsspots.designsystem.ui.components.MeteoriteSearchField
 import com.antonio.samir.meteoritelandingsspots.designsystem.ui.components.OfflineBanner
 import com.antonio.samir.meteoritelandingsspots.designsystem.ui.theme.MeteoriteLandingsTheme
+import com.antonio.samir.meteoritelandingsspots.designsystem.ui.theme.MeteoriteTheme
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun ListScreenNavigation(
     modifier: Modifier = Modifier,
     onItemClick: (Int) -> Unit,
+    onAboutClick: () -> Unit,
 ) {
     val viewModel: MeteoriteListViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val items = viewModel.meteorites.collectAsLazyPagingItems()
+
+    // What the theme is actually rendering, not the stored preference: that only says DARK for an
+    // explicit choice, so with SYSTEM on a dark device the toggle showed the wrong icon and its
+    // first tap switched "from light" to dark — no visible change at all.
+    val isDarkTheme = MeteoriteTheme.isDark
+
+    // Back closes the search before it leaves the screen; without this it exited the app from
+    // the search field. Only enabled while searching, so on the plain list NavDisplay (and the
+    // system) keep handling back as before.
+    BackHandler(enabled = uiState.isSearching) { viewModel.onSearchClosed() }
 
     val permissionState = rememberLocationPermissionState()
     // The permission lives in the composition (only an Activity can request it) but the ordering
@@ -49,12 +62,15 @@ fun ListScreenNavigation(
     ListScreen(
         uiState = uiState,
         items = items,
+        isDarkTheme = isDarkTheme,
         modifier = modifier,
         onItemClick = { itemView -> onItemClick(itemView.id) },
-        onDarkModeToggleClick = { viewModel.onDarkModeToggleClick(uiState.isDarkTheme) },
+        onDarkModeToggleClick = { viewModel.onDarkModeToggleClick(isDarkTheme) },
+        onAboutClick = onAboutClick,
         onQueryChange = viewModel::onSearchQueryChange,
         onSearchOpened = viewModel::onSearchOpened,
         onSearchClosed = viewModel::onSearchClosed,
+        onDismissLocationPrompt = viewModel::onLocationPromptDismissed,
         onGrantLocation = {
             if (uiState.locationPermission == LocationPermissionStatus.PERMANENTLY_DENIED) {
                 permissionState.openAppSettings()
@@ -70,13 +86,16 @@ fun ListScreenNavigation(
 fun ListScreen(
     uiState: MeteoriteListUiState,
     items: LazyPagingItems<MeteoriteItemView>,
+    isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
     onItemClick: (itemView: MeteoriteItemView) -> Unit = {},
     onDarkModeToggleClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {},
     onQueryChange: (String) -> Unit = {},
     onSearchOpened: () -> Unit = {},
     onSearchClosed: () -> Unit = {},
     onGrantLocation: () -> Unit = {},
+    onDismissLocationPrompt: () -> Unit = {},
 ) {
     val scrollState = rememberLazyListState()
     val scrollBehavior =
@@ -93,9 +112,10 @@ fun ListScreen(
                 )
             } else {
                 MeteoriteListTopBar(
-                    isDarkTheme = uiState.isDarkTheme,
+                    isDarkTheme = isDarkTheme,
                     onEnterSearch = onSearchOpened,
                     onDarkModeToggleClick = onDarkModeToggleClick,
+                    onAboutClick = onAboutClick,
                     scrollBehavior = scrollBehavior,
                 )
             }
@@ -112,6 +132,7 @@ fun ListScreen(
                 permanentlyDenied =
                     uiState.locationPermission == LocationPermissionStatus.PERMANENTLY_DENIED,
                 onGrant = onGrantLocation,
+                onDismiss = onDismissLocationPrompt,
             )
             AddressProgress(progress = uiState.addressProgress)
             MeteoriteList(
@@ -139,6 +160,7 @@ private fun ListScreenPreview() {
         ListScreen(
             uiState = MeteoriteListUiState(isLoading = false),
             items = flowOf(PagingData.from(items)).collectAsLazyPagingItems(),
+            isDarkTheme = MeteoriteTheme.isDark,
         )
     }
 }

@@ -3,6 +3,8 @@ package com.antonio.samir.meteoritelandingsspots.testing
 import android.location.Location
 import androidx.paging.PagingData
 import com.antonio.samir.meteoritelandingsspots.data.connectivity.ConnectivityRepository
+import com.antonio.samir.meteoritelandingsspots.data.local.AddressRecoveryStore
+import com.antonio.samir.meteoritelandingsspots.data.local.LocationPromptRepository
 import com.antonio.samir.meteoritelandingsspots.data.local.MeteoriteLocalRepository
 import com.antonio.samir.meteoritelandingsspots.data.local.UIThemeRepository
 import com.antonio.samir.meteoritelandingsspots.data.local.model.UITheme
@@ -21,8 +23,8 @@ fun meteorite(
     id: Int,
     name: String = "Meteorite $id",
     year: Int? = 1900 + id,
-    latitude: Double? = 0.0,
-    longitude: Double? = 0.0,
+    latitude: Double? = 50.0 + id,
+    longitude: Double? = 6.0,
     address: String? = null,
     massInGrams: Double? = 100.0,
     recClass: String? = "L5",
@@ -54,7 +56,6 @@ class FakeMeteoriteLocalRepository(
         filter: String?,
         latitude: Double?,
         longitude: Double?,
-        limit: Long,
     ): Flow<PagingData<Meteorite>> {
         lastQuery = filter
         lastLatitude = latitude
@@ -66,25 +67,26 @@ class FakeMeteoriteLocalRepository(
                     meteorite.address.orEmpty().contains(filter, ignoreCase = true)
             }
             .sortedBy { it.name }
-            .take(limit.toInt())
         return flowOf(PagingData.from(matches))
     }
 
     override fun getMeteoriteById(id: Int): Flow<Meteorite?> = flowOf(stored[id])
 
-    override suspend fun meteoritesWithoutAddress(limit: Int): List<Meteorite> =
-        stored.values.filter { it.address.isNullOrBlank() }.take(limit)
+    /** Mirrors the DAO: only rows with a location can be geocoded, walked in id order. */
+    private fun awaitingAddress() = stored.values
+        .filter { it.address.isNullOrBlank() && it.latitude != null && it.longitude != null }
+        .sortedBy { it.id }
 
-    override suspend fun updateAddresses(addressById: Map<Int, String?>) {
+    override suspend fun meteoritesWithoutAddress(afterId: Int, limit: Int): List<Meteorite> =
+        awaitingAddress().filter { it.id > afterId }.take(limit)
+
+    override suspend fun updateAddresses(addressById: Map<Int, String>) {
         addressById.forEach { (id, address) ->
             stored[id]?.let { stored[id] = it.copy(address = address) }
         }
     }
 
-    override suspend fun getValidMeteoritesCount() = stored.size
-
-    override suspend fun getMeteoritesWithoutAddressCount() =
-        stored.values.count { it.address.isNullOrBlank() }
+    override suspend fun getMeteoritesWithoutAddressCount() = awaitingAddress().size
 
     override suspend fun insertAll(meteorites: List<Meteorite>) {
         meteorites.forEach { incoming ->
@@ -92,6 +94,21 @@ class FakeMeteoriteLocalRepository(
             val existingAddress = stored[incoming.id]?.address
             stored[incoming.id] = incoming.copy(address = incoming.address ?: existingAddress)
         }
+    }
+}
+
+class FakeAddressRecoveryStore(var complete: Boolean = false) : AddressRecoveryStore {
+    override suspend fun isComplete(): Boolean = complete
+    override suspend fun setComplete(complete: Boolean) {
+        this.complete = complete
+    }
+}
+
+class FakeLocationPromptRepository(dismissed: Boolean = false) : LocationPromptRepository {
+    private val state = MutableStateFlow(dismissed)
+    override val isDismissed: Flow<Boolean> = state
+    override suspend fun dismiss() {
+        state.value = true
     }
 }
 

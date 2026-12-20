@@ -90,6 +90,19 @@ private fun DetailScreenLoadedPreview() {
     }
 }
 
+@Preview(name = "Detail, location not recorded")
+@Composable
+private fun DetailScreenUnknownLocationPreview() {
+    MeteoriteLandingsTheme {
+        DetailScreen(
+            MeteoriteDetailUiState.Loaded(
+                previewMeteorite.copy(latitude = null, longitude = null)
+            ),
+            onBack = {},
+        )
+    }
+}
+
 @Preview(name = "Detail loading")
 @Composable
 private fun DetailScreenLoadingPreview() {

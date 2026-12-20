@@ -36,6 +36,7 @@ data class MeteoriteItemView(
     val address: String = "",
     val distance: String = "",
 ) {
+    val hasYear: Boolean get() = yearString.isNotBlank()
     val hasAddress: Boolean get() = address.isNotBlank()
     val hasDistance: Boolean get() = distance.isNotBlank()
 }
@@ -47,13 +48,14 @@ fun MeteoriteItem(
     onItemClick: (itemView: MeteoriteItemView) -> Unit = {},
 ) {
     // One description for the whole row: TalkBack should read "Aachen, 1880, Germany, 12 km"
-    // rather than stopping on four separate nodes.
-    val description = buildList {
-        add(itemView.name)
-        add(itemView.yearString)
-        if (itemView.hasAddress) add(itemView.address)
-        if (itemView.hasDistance) add(itemView.distance)
-    }.joinToString(", ")
+    // rather than stopping on four separate nodes. Blank parts are dropped — an unknown year
+    // used to leave an empty slot that was read out as "Aachen, , Germany".
+    val description = listOf(
+        itemView.name,
+        itemView.yearString,
+        itemView.address,
+        itemView.distance,
+    ).filter { it.isNotBlank() }.joinToString(", ")
 
     Column(
         modifier = modifier
@@ -111,12 +113,14 @@ fun MeteoriteItem(
                         maxLines = 1,
                     )
                 }
-                Text(
-                    text = itemView.yearString,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                if (itemView.hasYear) {
+                    Text(
+                        text = itemView.yearString,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -152,5 +156,13 @@ private fun MeteoriteItemFontScalePreview() {
 private fun MeteoriteItemNoAddressPreview() {
     MeteoriteLandingsTheme {
         MeteoriteItem(sampleItem.copy(address = "", distance = ""))
+    }
+}
+
+@Preview(name = "No year")
+@Composable
+private fun MeteoriteItemNoYearPreview() {
+    MeteoriteLandingsTheme {
+        MeteoriteItem(sampleItem.copy(yearString = ""))
     }
 }

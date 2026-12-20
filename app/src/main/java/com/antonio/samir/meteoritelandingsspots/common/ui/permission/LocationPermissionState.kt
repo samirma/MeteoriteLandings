@@ -118,8 +118,11 @@ fun rememberLocationPermissionState(): LocationPermissionState {
     return state
 }
 
+/**
+ * Approximate location only. Ordering a worldwide list by distance is accurate to the kilometre at
+ * best, so asking for the precise position would collect more than the feature can use.
+ */
 private val LOCATION_PERMISSIONS = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
 

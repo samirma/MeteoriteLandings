@@ -57,7 +57,6 @@ class LocationRepositoryImpl @Inject constructor(
         // staring at an alphabetical list. Only fall back to an active request when there is no
         // cached position at all.
         return runCatching { lastLocation() ?: requestCurrentLocation(request) }
-            .onSuccess { location -> Log.d(TAG, "Resolved location: $location") }
             .getOrElse { throwable ->
                 Log.w(TAG, "Could not resolve the current location", throwable)
                 null
@@ -90,7 +89,6 @@ class LocationRepositoryImpl @Inject constructor(
 
     private companion object {
         val LOCATION_PERMISSIONS = arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         )
         const val LOCATION_TIMEOUT_MILLIS = 10_000L

@@ -15,12 +15,17 @@ data class MeteoriteListUiState(
     val isLoading: Boolean = true,
     val query: String = "",
     val isSearching: Boolean = false,
-    val isDarkTheme: Boolean = false,
     val isOnline: Boolean = true,
     val locationPermission: LocationPermissionStatus = LocationPermissionStatus.DENIED,
+    val isLocationPromptDismissed: Boolean = false,
     val addressProgress: Float = 0f,
 ) {
-    /** Only worth nagging about location once the list itself is up. */
+    /**
+     * Only worth offering once the list itself is up, and never again after the user has said
+     * "not now" — location is optional and the list works without it.
+     */
     val shouldOfferLocationPermission: Boolean
-        get() = !isLoading && locationPermission != LocationPermissionStatus.GRANTED
+        get() = !isLoading &&
+            !isLocationPromptDismissed &&
+            locationPermission != LocationPermissionStatus.GRANTED
 }

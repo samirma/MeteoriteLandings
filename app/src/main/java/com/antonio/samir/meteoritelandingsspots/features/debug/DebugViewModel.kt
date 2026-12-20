@@ -49,7 +49,7 @@ class DebugViewModel @Inject constructor(
 
     fun loadAddresses() {
         viewModelScope.launch {
-            startAddressRecover()
+            startAddressRecover(force = true)
             _uiState.update { it.copy(isRecoveringAddresses = true, message = null) }
             statusAddressRecover().collect { result ->
                 _uiState.update { state ->

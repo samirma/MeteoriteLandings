@@ -11,8 +11,7 @@ import com.antonio.samir.meteoritelandingsspots.common.ResultOf
 import com.antonio.samir.meteoritelandingsspots.common.ui.extension.distanceTextFrom
 import com.antonio.samir.meteoritelandingsspots.common.ui.permission.LocationPermissionStatus
 import com.antonio.samir.meteoritelandingsspots.data.connectivity.ConnectivityRepository
-import com.antonio.samir.meteoritelandingsspots.data.local.UIThemeRepository
-import com.antonio.samir.meteoritelandingsspots.data.local.model.UITheme
+import com.antonio.samir.meteoritelandingsspots.data.local.LocationPromptRepository
 import com.antonio.samir.meteoritelandingsspots.data.location.LocationRepository
 import com.antonio.samir.meteoritelandingsspots.designsystem.ui.components.MeteoriteItemView
 import com.antonio.samir.meteoritelandingsspots.features.list.userCases.GetMeteorites
@@ -43,7 +42,7 @@ class MeteoriteListViewModel @Inject constructor(
     private val startAddressRecover: StartAddressRecover,
     private val statusAddressRecover: StatusAddressRecover,
     private val locationRepository: LocationRepository,
-    uiThemeRepository: UIThemeRepository,
+    private val locationPromptRepository: LocationPromptRepository,
     connectivityRepository: ConnectivityRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -60,11 +59,11 @@ class MeteoriteListViewModel @Inject constructor(
         // what fills them in. Nothing else in a release build starts it — the Debug screen's button
         // is the only other trigger, and it is behind BuildConfig.DEBUG.
         //
-        // Safe to call on every creation: the work is unique with ExistingWorkPolicy.KEEP, and
-        // AddressService stops at the first empty batch, so a fully geocoded database costs one
-        // query. Observation is by unique work name, so returning to this screen re-attaches to a
-        // pass already in flight instead of showing it from zero.
-        startAddressRecover()
+        // Safe to call on every creation: it does nothing once a pass has been over every row,
+        // and until then the work is unique with ExistingWorkPolicy.KEEP. Observation is by unique
+        // work name, so returning to this screen re-attaches to a pass already in flight instead
+        // of showing it from zero.
+        viewModelScope.launch { startAddressRecover() }
         viewModelScope.launch {
             statusAddressRecover().collect { result ->
                 addressProgress.update {
@@ -83,17 +82,21 @@ class MeteoriteListViewModel @Inject constructor(
     val uiState: StateFlow<MeteoriteListUiState> = combine(
         query,
         isSearching,
-        uiThemeRepository.getTheme(),
         connectivityRepository.isOnline,
-        combine(locationPermission, addressProgress, ::Pair),
-    ) { query, isSearching, theme, isOnline, (permission, progress) ->
+        combine(
+            locationPermission,
+            locationPromptRepository.isDismissed,
+            addressProgress,
+            ::Triple,
+        ),
+    ) { query, isSearching, isOnline, (permission, promptDismissed, progress) ->
         MeteoriteListUiState(
             isLoading = false,
             query = query,
             isSearching = isSearching,
-            isDarkTheme = theme == UITheme.DARK,
             isOnline = isOnline,
             locationPermission = permission,
+            isLocationPromptDismissed = promptDismissed,
             addressProgress = progress,
         )
     }.stateIn(
@@ -163,6 +166,11 @@ class MeteoriteListViewModel @Inject constructor(
                 currentLocation.update { locationRepository.currentLocation() }
             }
         }
+    }
+
+    /** The user chose "not now" on the location banner. */
+    fun onLocationPromptDismissed() {
+        viewModelScope.launch { locationPromptRepository.dismiss() }
     }
 
     private companion object {

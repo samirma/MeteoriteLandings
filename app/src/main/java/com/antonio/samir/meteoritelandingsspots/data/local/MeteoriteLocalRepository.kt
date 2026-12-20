@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.Flow
 interface MeteoriteLocalRepository {
 
     /**
+     * Every meteorite with coordinates. There is no cap: the list is paged, and the 5,000-row
+     * limit this used to carry made everything past the letter D unreachable without searching.
+     *
      * @param filter free-text match against name and address; blank matches everything.
      * @param latitude/longitude when both are present the results are ordered nearest-first,
      *   otherwise alphabetically.
@@ -21,22 +24,19 @@ interface MeteoriteLocalRepository {
         filter: String?,
         latitude: Double?,
         longitude: Double?,
-        limit: Long = DEFAULT_LIMIT,
     ): Flow<PagingData<Meteorite>>
 
     fun getMeteoriteById(id: Int): Flow<Meteorite?>
 
-    suspend fun meteoritesWithoutAddress(limit: Int): List<Meteorite>
+    /**
+     * The next [limit] meteorites after [afterId] that have a real location but no address yet.
+     */
+    suspend fun meteoritesWithoutAddress(afterId: Int, limit: Int): List<Meteorite>
 
-    suspend fun updateAddresses(addressById: Map<Int, String?>)
+    suspend fun updateAddresses(addressById: Map<Int, String>)
 
-    suspend fun getValidMeteoritesCount(): Int
-
+    /** How many meteorites [meteoritesWithoutAddress] still has to go through. */
     suspend fun getMeteoritesWithoutAddressCount(): Int
 
     suspend fun insertAll(meteorites: List<Meteorite>)
-
-    companion object {
-        const val DEFAULT_LIMIT = 5_000L
-    }
 }

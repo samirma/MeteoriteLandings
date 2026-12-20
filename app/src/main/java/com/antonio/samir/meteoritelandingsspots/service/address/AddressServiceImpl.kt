@@ -4,7 +4,9 @@ import android.util.Log
 import com.antonio.samir.meteoritelandingsspots.common.DataError
 import com.antonio.samir.meteoritelandingsspots.common.ResultOf
 import com.antonio.samir.meteoritelandingsspots.common.di.IoDispatcher
+import com.antonio.samir.meteoritelandingsspots.data.local.AddressRecoveryStore
 import com.antonio.samir.meteoritelandingsspots.data.local.MeteoriteLocalRepository
+import com.antonio.samir.meteoritelandingsspots.data.location.GeocodeResult
 import com.antonio.samir.meteoritelandingsspots.data.location.GeocoderDataSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
@@ -17,17 +19,24 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Drains the "meteorites without an address" queue in bounded batches.
+ * Walks the "meteorites without an address" queue once, in bounded batches.
  *
- * The previous implementation collected an observable Room query and wrote back into the same
- * table, so every write re-triggered the query: the flow never completed and the worker driving it
- * ran until WorkManager's 10-minute ceiling killed it. Here each batch is fetched with a one-shot
- * `suspend` query and the loop ends when a batch comes back empty.
+ * Two earlier designs both failed to terminate. The first collected an observable Room query and
+ * wrote back into the same table, so every write re-triggered it. The second fetched "the first
+ * 30 rows without an address" in a loop: whenever those 30 could not be resolved — and in the
+ * shipped database they cannot, they are mid-ocean and Antarctic coordinates — it fetched the
+ * same 30 again, gave up after three rounds, and started over on the next launch. Nothing behind
+ * them was ever reached, and every launch spent ~270 geocoder calls finding that out.
+ *
+ * This version moves a cursor through the table, so each row is asked about once per pass, and
+ * records in [AddressRecoveryStore] when a pass got a definitive answer for every row. After that
+ * the pass is not scheduled again.
  */
 @Singleton
 class AddressServiceImpl @Inject constructor(
     private val meteoriteLocalRepository: MeteoriteLocalRepository,
     private val geocoderDataSource: GeocoderDataSource,
+    private val addressRecoveryStore: AddressRecoveryStore,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : AddressService {
 
@@ -37,60 +46,82 @@ class AddressServiceImpl @Inject constructor(
             return@flow
         }
 
-        val total = meteoriteLocalRepository.getValidMeteoritesCount()
-        if (total == 0) {
+        val pending = meteoriteLocalRepository.getMeteoritesWithoutAddressCount()
+        if (pending == 0) {
+            addressRecoveryStore.setComplete(true)
             emit(ResultOf.Success(FULLY_RECOVERED))
             return@flow
         }
 
-        var consecutiveFailures = 0
+        // A fresh install has a few dozen rows left to try, which takes seconds; a progress bar
+        // for that is noise. It earns its place only for a long pass.
+        val reportProgress = pending >= REPORT_PROGRESS_FROM
+        var processed = 0
+        var unanswered = 0
+        var afterId = Int.MIN_VALUE
 
         while (true) {
             currentCoroutineContext().ensureActive()
 
-            val batch = meteoriteLocalRepository.meteoritesWithoutAddress(BATCH_SIZE)
+            val batch = meteoriteLocalRepository.meteoritesWithoutAddress(afterId, BATCH_SIZE)
             if (batch.isEmpty()) break
 
-            val resolved = buildMap {
-                batch.forEach { meteorite ->
-                    currentCoroutineContext().ensureActive()
-                    val latitude = meteorite.latitude
-                    val longitude = meteorite.longitude
-                    if (latitude != null && longitude != null) {
-                        put(meteorite.id, geocoderDataSource.addressFor(latitude, longitude))
+            val found = mutableMapOf<Int, String>()
+            var failures = 0
+            batch.forEach { meteorite ->
+                currentCoroutineContext().ensureActive()
+                val latitude = meteorite.latitude
+                val longitude = meteorite.longitude
+                if (latitude != null && longitude != null) {
+                    when (val result = geocoderDataSource.reverseGeocode(latitude, longitude)) {
+                        is GeocodeResult.Found -> found[meteorite.id] = result.address
+                        GeocodeResult.NotFound -> Unit
+                        GeocodeResult.Failed -> failures++
                     }
                     // The platform geocoder throttles aggressively; pacing the calls is the
-                    // difference between filling the column and getting nulls back.
+                    // difference between filling the column and getting failures back.
                     delay(GEOCODE_INTERVAL_MILLIS)
                 }
             }
 
-            val recovered = resolved.filterValues { !it.isNullOrBlank() }
-            if (recovered.isEmpty()) {
-                // Nothing in this batch resolved. Retrying immediately would spin forever
-                // against a throttled or offline geocoder, so give up and let WorkManager retry.
-                if (++consecutiveFailures >= MAX_CONSECUTIVE_FAILED_BATCHES) {
-                    Log.w(TAG, "Geocoder returned nothing for $consecutiveFailures batches")
-                    emit(ResultOf.Error(DataError.GEOCODER_UNAVAILABLE))
-                    return@flow
-                }
-            } else {
-                consecutiveFailures = 0
-                meteoriteLocalRepository.updateAddresses(recovered)
+            if (found.isNotEmpty()) meteoriteLocalRepository.updateAddresses(found)
+
+            if (failures == batch.size) {
+                // Not one lookup got through: the geocoder is offline or throttling. Carrying on
+                // would burn through the rest of the table for nothing, so stop and let
+                // WorkManager retry with backoff.
+                Log.w(TAG, "Geocoder answered nothing in a batch of ${batch.size}; stopping")
+                emit(ResultOf.Error(DataError.GEOCODER_UNAVAILABLE))
+                return@flow
             }
 
-            val remaining = meteoriteLocalRepository.getMeteoritesWithoutAddressCount()
-            emit(ResultOf.InProgress((1f - remaining.toFloat() / total) * 100f))
+            unanswered += failures
+            processed += batch.size
+            afterId = batch.last().id
+            emit(
+                ResultOf.InProgress(
+                    if (reportProgress) {
+                        // Stays below 100 until the terminal Success, which is what hides the bar.
+                        (processed * FULLY_RECOVERED / pending).coerceAtMost(ALMOST_DONE)
+                    } else {
+                        null
+                    }
+                )
+            )
         }
 
+        // Only a pass in which every row got an answer — a place name or a definite "none here" —
+        // counts as done. Rows that failed transiently are picked up by the next launch.
+        if (unanswered == 0) addressRecoveryStore.setComplete(true)
         emit(ResultOf.Success(FULLY_RECOVERED))
     }.flowOn(ioDispatcher)
 
     private companion object {
         const val BATCH_SIZE = 30
         const val GEOCODE_INTERVAL_MILLIS = 120L
-        const val MAX_CONSECUTIVE_FAILED_BATCHES = 3
+        const val REPORT_PROGRESS_FROM = 300
         const val FULLY_RECOVERED = 100f
+        const val ALMOST_DONE = 99f
         val TAG: String = AddressServiceImpl::class.java.simpleName
     }
 }

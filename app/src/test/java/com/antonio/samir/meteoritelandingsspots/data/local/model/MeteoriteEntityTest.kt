@@ -60,6 +60,33 @@ class MeteoriteEntityTest {
     }
 
     @Test
+    fun `a zero-zero coordinate is an unknown location, not a place`() {
+        // NASA's placeholder for an unrecorded landing site. Passed through, it drew a map pin in
+        // the Gulf of Guinea for some 6,200 meteorites.
+        val domain = MeteoriteEntity(id = 1, reclat = 0.0, reclong = 0.0).toDomain()
+
+        assertNull(domain.latitude)
+        assertNull(domain.longitude)
+    }
+
+    @Test
+    fun `a coordinate that is not on Earth is an unknown location`() {
+        // Meridiani Planum, found on Mars, is recorded at longitude 354.47.
+        val domain = MeteoriteEntity(id = 1, reclat = -1.94617, reclong = 354.47333).toDomain()
+
+        assertNull(domain.latitude)
+        assertNull(domain.longitude)
+    }
+
+    @Test
+    fun `a coordinate on the equator or the prime meridian is kept`() {
+        val domain = MeteoriteEntity(id = 1, reclat = 0.0, reclong = 37.5).toDomain()
+
+        assertEquals(0.0, domain.latitude!!, 0.0)
+        assertEquals(37.5, domain.longitude!!, 0.0)
+    }
+
+    @Test
     fun `survives a mass that is not a number`() {
         val domain = MeteoriteEntity(id = 1, mass = "unknown").toDomain()
         assertNull(domain.massInGrams)

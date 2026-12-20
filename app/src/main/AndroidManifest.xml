@@ -5,9 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Observing connectivity through ConnectivityManager. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Foreground, one-shot location used to sort meteorites by distance. Both are optional:
-         the app falls back to alphabetical ordering when they are denied. -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Foreground, one-shot, approximate location used to sort meteorites by distance. Optional:
+         the app falls back to alphabetical ordering when it is denied. Precise location is
+         deliberately not requested — a distance in whole kilometres has no use for it. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <uses-feature

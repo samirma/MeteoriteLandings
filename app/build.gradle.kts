@@ -10,22 +10,26 @@ plugins {
     id("kotlin-parcelize")
 }
 
-// Release signing credentials live in an untracked production.properties. A fresh clone does not
-// have it, so fall back to the debug key instead of failing at configuration time.
+// Release signing credentials live in an untracked production.properties. A fresh clone and CI do
+// not have it; there the release variant still builds (so R8 is exercised) but comes out unsigned.
 val releaseProperties = file("production.properties").takeIf { it.exists() }?.let { propertiesFile ->
     Properties().apply { propertiesFile.inputStream().use { load(it) } }
 }
 
 android {
     namespace = "com.antonio.samir.meteoritelandingsspots"
-    compileSdk = 37
+    // 37.1, a minor API level: Compose 1.13 (BOM 2026.12) requires it of everything that depends
+    // on it. This is only what the app compiles against; targetSdk below is unaffected.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.antonio.samir.meteoritelandingsspots"
         minSdk = 30
         targetSdk = 37
-        versionCode = 19
-        versionName = "2.0.1"
+        versionCode = 20
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -60,7 +64,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // No fallback to the debug key. Its keystore and password are public in this
+            // repository, so a "release" signed with it could be re-signed and replaced by anyone;
+            // an unsigned artifact cannot be installed or uploaded by mistake.
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             isMinifyEnabled = false
@@ -113,6 +120,19 @@ kotlin {
     jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+    }
+}
+
+// Hilt's Java-side processor reads Kotlin class metadata with the kotlin-metadata-jvm it was built
+// against, which rejects metadata newer than it knows ("Provided Metadata instance has version
+// 2.5.0, while maximum supported version is 2.4.0"). Aligning that library with the compiler is
+// the fix its own error message asks for. Remove once Dagger ships with Kotlin 2.5 support.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+            useVersion(libs.versions.kotlin.get())
+            because("Hilt must be able to read metadata written by the Kotlin compiler in use")
+        }
     }
 }
 

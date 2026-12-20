@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -45,6 +47,7 @@ const val TAG_SEARCH_BUTTON = "search_button"
 const val TAG_SEARCH_FIELD = "search_field"
 const val TAG_THEME_TOGGLE = "theme_toggle"
 const val TAG_BACK_BUTTON = "back_button"
+const val TAG_ABOUT_BUTTON = "about_button"
 
 /**
  * List screen top bar.
@@ -58,6 +61,7 @@ fun MeteoriteListTopBar(
     isDarkTheme: Boolean,
     onEnterSearch: () -> Unit,
     onDarkModeToggleClick: () -> Unit,
+    onAboutClick: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
     modifier: Modifier = Modifier,
 ) {
@@ -98,6 +102,18 @@ fun MeteoriteListTopBar(
                         if (isDarkTheme) R.drawable.ic_light else R.drawable.ic_dark
                     ),
                     contentDescription = stringResource(R.string.toggle_theme),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            // The in-app route to the privacy information: Play requires it to be reachable from
+            // inside an app that asks for location, not only from the store listing.
+            IconButton(
+                onClick = onAboutClick,
+                modifier = Modifier.testTag(TAG_ABOUT_BUTTON),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.about),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -151,6 +167,7 @@ fun MeteoriteSearchField(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val searchLabel = stringResource(R.string.search)
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -162,7 +179,12 @@ fun MeteoriteSearchField(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag(TAG_SEARCH_FIELD)
-            .focusRequester(focusRequester),
+            .focusRequester(focusRequester)
+            // The placeholder is the field's only text label and it disappears as soon as
+            // something is typed, leaving TalkBack with an unnamed edit box. A visible `label`
+            // would change the look of the bar, so the name is given as semantics instead — the
+            // same thing Material 3's own SearchBar input field does.
+            .semantics { contentDescription = searchLabel },
         value = query,
         onValueChange = onQueryChange,
         placeholder = { Text(stringResource(R.string.search_placeholder)) },

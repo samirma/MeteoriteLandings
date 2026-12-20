@@ -5,6 +5,10 @@
     <color name="ic_launcher_background">#334D5C</color>
 
     <!-- Window background used before the first Compose frame; kept in sync with the
-         Compose dark/light surface so the launch does not flash. -->
-    <color name="splash_background">#212326</color>
+         Compose surface so the launch does not flash. This is the light value (LightColorScheme
+         surface); values-night overrides it with the dark surface. It used to be the dark value
+         here as well, so a light system theme got a dark window behind a light UI.
+         It follows the *system* night mode, not the in-app theme choice: resources cannot see
+         the DataStore preference, so a forced in-app theme can still differ for that moment. -->
+    <color name="splash_background">#F9F9F9</color>
 </resources>

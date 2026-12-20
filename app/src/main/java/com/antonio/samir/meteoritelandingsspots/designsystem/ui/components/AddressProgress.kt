@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.antonio.samir.meteoritelandingsspots.R
@@ -36,12 +38,24 @@ fun AddressProgress(
         modifier = modifier,
     ) {
         val percent = stringResource(R.string.loading_addresses_progress, progress)
+        val label = stringResource(R.string.loading_addresses)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(TAG_ADDRESS_PROGRESS)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .semantics { contentDescription = percent },
+                // One node, announced once. The Column used to carry a description identical to
+                // its Text child, and the indicator exposed its own progress node, so TalkBack
+                // read the same thing up to three times. The label deliberately leaves out the
+                // number: TalkBack derives "42 percent" from the range info, and the visible
+                // "Loading addresses: 42%" text would have it said twice.
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = (progress / COMPLETE).coerceIn(0f, 1f),
+                        range = 0f..1f,
+                    )
+                },
         ) {
             Text(
                 text = percent,

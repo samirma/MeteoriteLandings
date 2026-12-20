@@ -27,8 +27,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # The Maps key and the release keystore are intentionally untracked. CI only needs the
-      # debug variant, so a placeholder is enough to make resource merging succeed.
+      # The Maps key and the release keystore are intentionally untracked. A placeholder key is
+      # enough to make resource merging succeed; without the keystore the release variant is
+      # built unsigned.
       - name: Stub local secrets
         run: |
           cat > app/src/main/res/values/secret.xml <<'EOF'
@@ -46,6 +47,12 @@ jobs:
 
       - name: Lint
         run: ./gradlew :app:lintDebug --stacktrace
+
+      # The release variant is the only one that runs R8 and resource shrinking, and it is what
+      # ships. Building it here catches a missing keep rule before a release does. bundleRelease
+      # produces the .aab that Google Play requires.
+      - name: Release build (R8, unsigned)
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
       - name: Upload reports
         if: always()

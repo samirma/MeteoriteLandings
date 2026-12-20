@@ -12,23 +12,45 @@
     <string name="toggle_theme">Toggle dark mode</string>
     <string name="theme_state_dark">Dark theme</string>
     <string name="theme_state_light">Light theme</string>
+    <string name="about">About and privacy</string>
+    <string name="retry">Try again</string>
 
     <!-- Detail -->
     <string name="detail_placeholder">Select a meteorite to see where it landed</string>
     <string name="detail_map_description">Map showing where %1$s landed</string>
+    <string name="detail_location_unknown">The landing location of this meteorite is not recorded.</string>
     <string name="detail_location">Location</string>
-    <string name="detail_mass">Mass in grams</string>
+    <string name="detail_mass">Mass</string>
+    <!-- %1$s is the mass already grouped for the locale, e.g. "1,234". -->
+    <string name="detail_mass_value">%1$s g</string>
     <string name="detail_type">Classification</string>
     <string name="detail_year">Year</string>
+
+    <!-- About and privacy -->
+    <string name="about_version">Version %1$s</string>
+    <string name="about_privacy_title">Your privacy</string>
+    <string name="about_privacy_body">Meteorite Landings has no accounts, no ads and no analytics. It does not collect personal data and does not send any to the developer.</string>
+    <string name="about_location_title">Location (optional)</string>
+    <string name="about_location_body">If you allow it, the app reads your approximate location once to sort meteorites by how close they landed to you. The app does not store your location or send it anywhere. You can turn this off at any time in the system settings.</string>
+    <string name="about_open_app_settings">Open system settings for this app</string>
+    <string name="about_maps_title">Maps</string>
+    <string name="about_maps_body">The map on the detail screen is provided by Google Maps. Google receives the map area being shown and standard device and network information, under Google\'s privacy policy.</string>
+    <string name="about_place_names_title">Place names</string>
+    <string name="about_place_names_body">Most place names ship with the app. For a small number of meteorites the app asks your device\'s geocoding service for the place name of the meteorite\'s coordinates. Your own location is never part of that request.</string>
+    <string name="about_data_source_title">Data source</string>
+    <string name="about_data_source_body">Meteorite data comes from NASA\'s open Meteorite Landings dataset, compiled by The Meteoritical Society.</string>
 
     <!-- Location permission -->
     <string name="location_permission_rationale">Allow location access to sort meteorites by how close they landed to you.</string>
     <string name="location_permission_allow">Allow</string>
+    <string name="location_permission_not_now">Not now</string>
     <string name="location_permission_settings">Settings</string>
 
     <!-- Progress and errors -->
     <string name="loading_resources">Loading…</string>
     <string name="loading_addresses_progress">Loading addresses: %1$.0f%%</string>
+    <!-- Spoken label for the address progress bar; TalkBack appends the percentage itself. -->
+    <string name="loading_addresses">Loading addresses</string>
     <string name="error_title">Oops…</string>
     <string name="no_network">You are offline. Showing meteorites saved on this device.</string>
     <string name="general_error">Something unexpected happened.\nPlease try again later.</string>

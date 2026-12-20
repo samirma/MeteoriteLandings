@@ -9,6 +9,7 @@ import com.antonio.samir.meteoritelandingsspots.features.list.userCases.StartAdd
 import com.antonio.samir.meteoritelandingsspots.features.list.userCases.StatusAddressRecover
 import com.antonio.samir.meteoritelandingsspots.features.list.userCases.SwitchUITheme
 import com.antonio.samir.meteoritelandingsspots.testing.FakeConnectivityRepository
+import com.antonio.samir.meteoritelandingsspots.testing.FakeLocationPromptRepository
 import com.antonio.samir.meteoritelandingsspots.testing.FakeLocationRepository
 import com.antonio.samir.meteoritelandingsspots.testing.FakeMeteoriteLocalRepository
 import com.antonio.samir.meteoritelandingsspots.testing.FakeUIThemeRepository
@@ -16,7 +17,7 @@ import com.antonio.samir.meteoritelandingsspots.testing.MainDispatcherRule
 import com.antonio.samir.meteoritelandingsspots.testing.meteorite
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
+import io.mockk.coVerify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -39,6 +40,7 @@ class MeteoriteListViewModelTest {
     private val themeRepository = FakeUIThemeRepository()
     private val connectivityRepository = FakeConnectivityRepository()
     private val locationRepository = FakeLocationRepository()
+    private val locationPromptRepository = FakeLocationPromptRepository()
     private val savedStateHandle = SavedStateHandle()
 
     /** Stands in for the worker's progress channel so tests can drive it directly. */
@@ -54,7 +56,7 @@ class MeteoriteListViewModelTest {
         startAddressRecover = startAddressRecover,
         statusAddressRecover = statusAddressRecover,
         locationRepository = locationRepository,
-        uiThemeRepository = themeRepository,
+        locationPromptRepository = locationPromptRepository,
         connectivityRepository = connectivityRepository,
         savedStateHandle = savedStateHandle,
     )
@@ -115,7 +117,22 @@ class MeteoriteListViewModelTest {
         collecting(viewModel)
         advanceUntilIdle()
 
-        viewModel.onDarkModeToggleClick(currentlyDark = viewModel.uiState.value.isDarkTheme)
+        viewModel.onDarkModeToggleClick(currentlyDark = true)
+        advanceUntilIdle()
+
+        assertEquals(UITheme.LIGHT, themeRepository.themeState.value)
+    }
+
+    @Test
+    fun `the first toggle on a dark system switches to light`() = runTest {
+        // The regression this guards: with the preference still SYSTEM the screen reported
+        // "not dark" on a dark device, so the first tap stored DARK and nothing changed.
+        themeRepository.themeState.value = UITheme.SYSTEM
+        val viewModel = viewModel()
+        collecting(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onDarkModeToggleClick(currentlyDark = true)
         advanceUntilIdle()
 
         assertEquals(UITheme.LIGHT, themeRepository.themeState.value)
@@ -181,12 +198,26 @@ class MeteoriteListViewModelTest {
     }
 
     @Test
+    fun `dismissing the location prompt stops offering it`() = runTest {
+        // Location is optional. The banner used to return on every launch until it was granted.
+        val viewModel = viewModel()
+        collecting(viewModel)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.shouldOfferLocationPermission)
+
+        viewModel.onLocationPromptDismissed()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.shouldOfferLocationPermission)
+    }
+
+    @Test
     fun `the address recovery pass is started with the screen`() = runTest {
         val viewModel = viewModel()
         collecting(viewModel)
         advanceUntilIdle()
 
-        verify { startAddressRecover.invoke() }
+        coVerify { startAddressRecover.invoke() }
     }
 
     @Test

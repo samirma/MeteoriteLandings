@@ -19,4 +19,8 @@ sealed interface NavigationKey : NavKey {
 
     @Serializable
     data object Debug : NavigationKey
+
+    /** About and privacy, opened from the list top bar. */
+    @Serializable
+    data object About : NavigationKey
 }

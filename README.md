@@ -18,16 +18,17 @@ Requires JDK 21. Two files are deliberately untracked and must be supplied local
   </resources>
   ```
 
-* `app/production.properties` — release signing credentials. Without it, the release build falls
-  back to the debug key.
+* `app/production.properties` — release signing credentials (`keyStore`, `keyAlias`,
+  `keyStorePassword`). Without it the release variant still builds, but unsigned.
 
 ```bash
 ./gradlew :app:assembleDebug        # build
 ./gradlew :app:testDebugUnitTest    # unit tests
 ./gradlew :app:lintDebug            # lint
+./gradlew :app:bundleRelease        # the .aab for Google Play (signed if production.properties exists)
 ```
 
-CI runs all three on every push.
+CI runs all of these on every push.
 
 ## Architecture
 
@@ -60,5 +61,6 @@ download survives NASA relocating it. Two things worth knowing before changing t
 
 * Icon — [Flat Icons](http://www.iconarchive.com/show/flat-icons-by-flat-icons.com/Meteor-icon.html)
 * Feature graphic — [Android Feature Graphic Generator](https://www.norio.be/android-feature-graphic-generator/)
-* Privacy policy — [generator](https://app-privacy-policy-generator.firebaseapp.com/)
+* Privacy policy — [privacy-policy.html](privacy-policy.html); the in-app "About and privacy" screen
+  carries the same information.
 * UI design — [Figma](https://www.figma.com/file/5QPuIqE2otf4SJMhwnBzmo/New-UI---App-MeteoR?node-id=0%3A1)

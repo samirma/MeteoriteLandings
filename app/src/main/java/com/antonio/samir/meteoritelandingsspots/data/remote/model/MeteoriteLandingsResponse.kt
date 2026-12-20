@@ -67,16 +67,17 @@ data class MeteoriteLandingsResponse(
         val primitive = element as? JsonPrimitive ?: return null
         return primitive.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }
     }
-
-    private companion object {
-        const val FIELD_ID = "id"
-        const val FIELD_NAME = "name"
-        const val FIELD_NAME_TYPE = "nametype"
-        const val FIELD_REC_CLASS = "recclass"
-        const val FIELD_MASS = "mass"
-        const val FIELD_FALL = "fall"
-        const val FIELD_YEAR = "year"
-        const val FIELD_REC_LAT = "reclat"
-        const val FIELD_REC_LONG = "reclong"
-    }
 }
+
+// Top-level rather than in a private companion: the serialization plugin generates
+// `Companion.serializer()` on this class, and a private companion hides it from the reflective
+// lookup Retrofit's converter relies on.
+private const val FIELD_ID = "id"
+private const val FIELD_NAME = "name"
+private const val FIELD_NAME_TYPE = "nametype"
+private const val FIELD_REC_CLASS = "recclass"
+private const val FIELD_MASS = "mass"
+private const val FIELD_FALL = "fall"
+private const val FIELD_YEAR = "year"
+private const val FIELD_REC_LAT = "reclat"
+private const val FIELD_REC_LONG = "reclong"

@@ -18,6 +18,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.antonio.samir.meteoritelandingsspots.R
+import com.antonio.samir.meteoritelandingsspots.features.about.AboutScreenNavigation
 import com.antonio.samir.meteoritelandingsspots.features.debug.DebugNavigation
 import com.antonio.samir.meteoritelandingsspots.features.detail.DetailScreenNavigation
 import com.antonio.samir.meteoritelandingsspots.features.list.ListScreenNavigation
@@ -53,7 +54,8 @@ fun MeteoriteNavDisplay(
                 ListScreenNavigation(
                     onItemClick = { meteoriteId ->
                         backStack.add(NavigationKey.Detail(meteoriteId))
-                    }
+                    },
+                    onAboutClick = { backStack.add(NavigationKey.About) },
                 )
             }
 
@@ -68,6 +70,12 @@ fun MeteoriteNavDisplay(
 
             entry<NavigationKey.Debug> {
                 DebugNavigation(onBack = { backStack.removeLastOrNull() })
+            }
+
+            // No list-detail metadata: About is a full screen of its own, not a meteorite detail,
+            // so on wide windows it replaces both panes instead of sitting beside the list.
+            entry<NavigationKey.About> {
+                AboutScreenNavigation(onBack = { backStack.removeLastOrNull() })
             }
         },
     )

@@ -17,19 +17,18 @@ private fun Meteorite.toAndroidLocation(): Location? {
 }
 
 /**
- * Distance from [currentLocation], formatted for display, or null when either position is
- * unknown. Below a kilometre it is shown in metres.
+ * Distance from [currentLocation] in whole kilometres, formatted for display, or null when either
+ * position is unknown.
+ *
+ * Never shown in metres: the app only has the user's approximate location, which the system
+ * fuzzes by a few kilometres, so "350 m" would be invented precision.
  */
 fun Meteorite.distanceTextFrom(currentLocation: Location?): String? {
     if (currentLocation == null) return null
     val meteoriteLocation = toAndroidLocation() ?: return null
-    val distanceInMetres = currentLocation.distanceTo(meteoriteLocation)
-    if (distanceInMetres <= 0f) return null
-
-    val useKilometres = distanceInMetres > SHOW_IN_METERS_BELOW
-    val value = if (useKilometres) (distanceInMetres / 1000).roundToInt() else distanceInMetres.roundToInt()
-    val unit = if (useKilometres) "km" else "m"
-    return "${NumberFormat.getInstance(Locale.getDefault()).format(value)} $unit"
+    val kilometres = (currentLocation.distanceTo(meteoriteLocation) / 1000).roundToInt()
+    val number = NumberFormat.getInstance(Locale.getDefault())
+    return if (kilometres < 1) "< ${number.format(1)} km" else "${number.format(kilometres)} km"
 }
 
 /** Mass in grams, grouped for the current locale. */
@@ -37,4 +36,3 @@ fun Meteorite.massText(): String? =
     massInGrams?.let { NumberFormat.getInstance(Locale.getDefault()).format(it) }
 
 private const val PROVIDER = "meteorite"
-private const val SHOW_IN_METERS_BELOW = 999f

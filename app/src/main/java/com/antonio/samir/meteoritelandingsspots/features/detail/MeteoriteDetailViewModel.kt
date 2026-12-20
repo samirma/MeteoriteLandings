@@ -71,6 +71,8 @@ private fun Meteorite.toView() = MeteoriteView(
     address = address.orEmpty(),
     type = recClass.orEmpty(),
     mass = massText().orEmpty(),
-    latitude = latitude ?: 0.0,
-    longitude = longitude ?: 0.0,
+    // Passed through as-is: a missing coordinate used to become 0.0, and the detail screen then
+    // showed a confident pin at 0°N 0°E. The screen now says the location is not recorded.
+    latitude = latitude,
+    longitude = longitude,
 )

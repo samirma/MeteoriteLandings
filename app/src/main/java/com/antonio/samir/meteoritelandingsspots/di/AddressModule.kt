@@ -1,5 +1,7 @@
 package com.antonio.samir.meteoritelandingsspots.di
 
+import com.antonio.samir.meteoritelandingsspots.data.local.AddressRecoveryStore
+import com.antonio.samir.meteoritelandingsspots.data.local.AddressRecoveryStoreImpl
 import com.antonio.samir.meteoritelandingsspots.data.location.LocationRepository
 import com.antonio.samir.meteoritelandingsspots.data.location.LocationRepositoryImpl
 import com.antonio.samir.meteoritelandingsspots.service.address.AddressService
@@ -17,6 +19,10 @@ abstract class AddressModule {
     @Binds
     @Singleton
     abstract fun bindAddressService(impl: AddressServiceImpl): AddressService
+
+    @Binds
+    @Singleton
+    abstract fun bindAddressRecoveryStore(impl: AddressRecoveryStoreImpl): AddressRecoveryStore
 
     @Binds
     @Singleton
